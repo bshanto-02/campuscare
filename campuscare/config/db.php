@@ -11,13 +11,19 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 $host = '127.0.0.1';
-$db   = 'campuscare_db';
+$db = 'campuscare_db';
 $user = 'root';
 $pass = '';
+$port = '3306';
+
+$localConfig = __DIR__ . '/db.local.php';
+if (is_file($localConfig)) {
+    require $localConfig;
+}
 
 try {
     $pdo = new PDO(
-        "mysql:host={$host};dbname={$db};charset=utf8mb4",
+        "mysql:host={$host};port={$port};dbname={$db};charset=utf8mb4",
         $user,
         $pass,
         [

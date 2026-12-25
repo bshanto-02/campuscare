@@ -1,0 +1,58 @@
+name: Deploy CampusCare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create hosted database configuration
+        env:
+          MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+          MYSQL_DATABASE: ${{ secrets.MYSQL_DATABASE }}
+          MYSQL_USERNAME: ${{ secrets.MYSQL_USERNAME }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_PORT: ${{ secrets.MYSQL_PORT }}
+        run: |
+          python3 <<'PY'
+          import os
+          from pathlib import Path
+
+          def php_string(value):
+              return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+          required = ("MYSQL_HOST", "MYSQL_DATABASE", "MYSQL_USERNAME", "MYSQL_PASSWORD")
+          missing = [key for key in required if not os.environ.get(key)]
+          if missing:
+              raise SystemExit("Missing required GitHub secrets: " + ", ".join(missing))
+
+          port = os.environ.get("MYSQL_PORT") or "3306"
+          content = "<?php\n"
+          content += "$host = " + php_string(os.environ["MYSQL_HOST"]) + ";\n"
+          content += "$db = " + php_string(os.environ["MYSQL_DATABASE"]) + ";\n"
+          content += "$user = " + php_string(os.environ["MYSQL_USERNAME"]) + ";\n"
+          content += "$pass = " + php_string(os.environ["MYSQL_PASSWORD"]) + ";\n"
+          content += "$port = " + php_string(port) + ";\n"
+          Path("campuscare/config/db.local.php").write_text(content, encoding="utf-8")
+          PY
+
+      - name: Deploy over FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_HOST }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./
+          server-dir: ${{ secrets.FTP_REMOTE_DIR }}/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            sql/**
